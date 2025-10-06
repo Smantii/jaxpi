@@ -5,7 +5,7 @@ from flax.training import train_state
 from flax import jax_utils
 
 import jax.numpy as jnp
-from jax import lax, jit, grad, pmap, random, tree_map, jacfwd, jacrev
+from jax import lax, jit, grad, pmap, random, jacfwd, jacrev
 from jax.tree_util import tree_map, tree_reduce, tree_leaves
 
 import optax
@@ -75,12 +75,15 @@ def _create_optimizer(config):
         init_value=config.learning_rate,
         transition_steps=config.decay_steps,
         decay_rate=config.decay_rate,
-        staircase=config.staircase
-        )
+        staircase=config.staircase,
+    )
 
     if config.warmup_steps > 0:
-        warmup = optax.linear_schedule(init_value=0.0, end_value=config.learning_rate,
-                                       transition_steps=config.warmup_steps)
+        warmup = optax.linear_schedule(
+            init_value=0.0,
+            end_value=config.learning_rate,
+            transition_steps=config.warmup_steps,
+        )
 
         lr = optax.join_schedules([warmup, lr], [config.warmup_steps])
 
@@ -92,14 +95,15 @@ def _create_optimizer(config):
     elif config.optimizer == "Soap":
 
         tx = soap(
-            learning_rate=lr, b1=config.beta1, b2=config.beta2, weight_decay=0.0, precondition_frequency=2
-            )
-
+            learning_rate=lr,
+            b1=config.beta1,
+            b2=config.beta2,
+            weight_decay=0.0,
+            precondition_frequency=2,
+        )
 
     elif config.optimizer == "Kron":
-            tx = kron(
-                learning_rate=lr, b1=config.beta1
-                )
+        tx = kron(learning_rate=lr, b1=config.beta1)
 
     elif config.optimizer == "Muon":
         tx = optax.contrib.muon(
@@ -107,7 +111,7 @@ def _create_optimizer(config):
             ns_coeffs=(2, -1.5, 0.5),
             ns_steps=10,
             beta=0.99,
-            adam_b1=0.99
+            adam_b1=0.99,
         )
 
     elif config.optimizer == "Lamb":
@@ -116,20 +120,16 @@ def _create_optimizer(config):
         )
 
     elif config.optimizer == "Adagrad":
-        tx = optax.adagrad(
-            learning_rate=lr, eps=config.eps
-        )
+        tx = optax.adagrad(learning_rate=lr, eps=config.eps)
 
     elif config.optimizer == "RMSProp":
-        tx = optax.rmsprop(
-            learning_rate=lr
-        )
+        tx = optax.rmsprop(learning_rate=lr)
 
     if config.schedule_free:
         tx = optax.chain(
             optax.clip_by_global_norm(1.0),
-            optax.contrib.schedule_free(tx, lr, b1=config.beta1)
-            )
+            optax.contrib.schedule_free(tx, lr, b1=config.beta1),
+        )
 
     # Gradient accumulation
     if config.grad_accum_steps > 1:
